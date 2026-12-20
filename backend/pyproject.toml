@@ -9,8 +9,10 @@ dependencies = [
     "asyncpg>=0.31.0",
     "fastapi>=0.138.1",
     "gunicorn>=26.2.0",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.14.2",
     "pydantic[email]>=2.13.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy[asyncio]>=2.0.46",
     "uvicorn>=0.49.0",
     "watchfiles>=1.2.0",
@@ -19,9 +21,13 @@ dependencies = [
 [dependency-groups]
 dev = [
     "fastapi-cli>=0.0.27",
+    "httpx2>=2.12.0",
     "pytest>=9.1.1",
 ]
 
 # [tool.ruff]
 # lint.extend-select = ["PTH"]
 # lint.ignore = ["T201"]
+
+[tool.pytest.ini_options]
+anyio_backend = "asyncio"
