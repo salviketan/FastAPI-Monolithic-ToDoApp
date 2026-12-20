@@ -76,7 +76,7 @@ class UserPrivateBase(BaseModel):
 
 # Properties to receive on User creation
 class UserCreate(UserPrivateBase):
-    password: str = Field(min_length=8, examples=["P@55word"])
+    hashed_password: str = Field(min_length=8, examples=["P@55word"], alias="password")
 
 
 # Properties to receive on User update
@@ -93,6 +93,39 @@ class UserInDBBase(UserPublicBase, IDSchemaMixin):
 
 
 ##### Task Table Schema #####
+# Shared properties
+class TaskBase(BaseModel):
+    name: str = Field(min_length=1, max_length=250)
+    completed: bool = Field(default=False)
+    owner_id: int
+
+
+# Properties to receive on Task creation
+class TaskCreate(TaskBase):
+    pass
+
+
+# Properties to receive on Task update
+class TaskUpdate(ActiveFieldUpdateSchemaMixin):
+    name: str | None = Field(default=None, min_length=1, max_length=250)
+    completed: bool | None = Field(default=None)
+
+
+# Properties shared by models stored in DB
+class TaskInDBBase(TaskBase, IDSchemaMixin):
+    owner_id: int
+    owner: UserInDBBase
+
+
+#############################
+
+
+##### Task Table Schema #####
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+
 # Shared properties
 class TaskBase(BaseModel):
     name: str = Field(min_length=1, max_length=250)
