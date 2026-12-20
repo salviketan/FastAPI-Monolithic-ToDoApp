@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     DB_HOST: str = "localhost"
     DB_PORT: str = "5432"
     POSTGRES_DB: str
+
+    SECRET_KEY: SecretStr
+    JWT_ALGORITHM: str = "HS256"
+    TOKEN_EXPIRE_MINUTES: int = 30
 
     @property
     def SQLALCHEMY_DB_URL(self) -> URL:
