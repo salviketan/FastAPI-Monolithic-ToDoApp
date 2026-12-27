@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 # ==========================================
@@ -65,7 +65,6 @@ class IDSchemaMixin(BaseModel):
 class UserPublicBase(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=16)
     last_name: str | None = Field(default=None, min_length=1, max_length=16)
-    username: str | None = Field(default=None, min_length=4, max_length=32)
 
 
 class UserPrivateBase(BaseModel):
@@ -76,11 +75,13 @@ class UserPrivateBase(BaseModel):
 
 # Properties to receive on User creation
 class UserCreate(UserPrivateBase):
-    hashed_password: str = Field(min_length=8, examples=["P@55word"], alias="password")
+    hashed_password: SecretStr = Field(
+        min_length=8, examples=["P@55word"], alias="password"
+    )
 
 
 # Properties to receive on User update
-class UserUpdate(ActiveFieldUpdateSchemaMixin):
+class UserUpdate(UserPublicBase, ActiveFieldUpdateSchemaMixin):
     email: EmailStr | None = Field(default=None, max_length=128)
 
 
@@ -120,34 +121,10 @@ class TaskInDBBase(TaskBase, IDSchemaMixin):
 #############################
 
 
-##### Task Table Schema #####
+##### Token Table Schema #####
 class Token(BaseModel):
     access_token: str
     token_type: str
-
-
-# Shared properties
-class TaskBase(BaseModel):
-    name: str = Field(min_length=1, max_length=250)
-    completed: bool = Field(default=False)
-    owner_id: int
-
-
-# Properties to receive on Task creation
-class TaskCreate(TaskBase):
-    pass
-
-
-# Properties to receive on Task update
-class TaskUpdate(ActiveFieldUpdateSchemaMixin):
-    name: str | None = Field(default=None, min_length=1, max_length=250)
-    completed: bool | None = Field(default=None)
-
-
-# Properties shared by models stored in DB
-class TaskInDBBase(TaskBase, IDSchemaMixin):
-    owner_id: int
-    owner: UserInDBBase
 
 
 #############################
@@ -160,6 +137,10 @@ class TaskInDBBase(TaskBase, IDSchemaMixin):
 # Properties to return to client
 # ==========================================
 class User(UserInDBBase, TimestampSchemaMixin):
+    pass
+
+
+class UserPrivate(UserPrivateBase, TimestampSchemaMixin, IDSchemaMixin):
     pass
 
 
