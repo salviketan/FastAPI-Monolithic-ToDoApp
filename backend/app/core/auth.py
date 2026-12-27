@@ -2,13 +2,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
-from config import settings
 from fastapi.security import OAuth2PasswordBearer
 from pwdlib import PasswordHash
 
+from app.core.config import settings
+from app.core.logger import debug_logger
+
 password_hash: PasswordHash = PasswordHash.recommended()
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="users/token")
 
 
 def hash_password(password: str) -> str:
@@ -29,7 +31,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
             minutes=settings.TOKEN_EXPIRE_MINUTES,
         )
 
-    data.update({"exp": expire})
+    to_encode.update({"exp": expire})
 
     encoded_jwt: str = jwt.encode(
         to_encode,
@@ -48,7 +50,8 @@ def verify_access_token(token: str) -> str | None:
             algorithms=[settings.JWT_ALGORITHM],
             options={"require": ["exp", "sub"]},
         )
-    except jwt.InvalidTokenError:
+    except jwt.InvalidTokenError as err:
+        debug_logger.warning("verify_access_token error: %s", err)
         return None
     else:
         return payload.get("sub")
