@@ -98,12 +98,11 @@ class UserInDBBase(UserPublicBase, IDSchemaMixin):
 class TaskBase(BaseModel):
     name: str = Field(min_length=1, max_length=250)
     completed: bool = Field(default=False)
-    owner_id: int
 
 
 # Properties to receive on Task creation
 class TaskCreate(TaskBase):
-    pass
+    owner_id: int
 
 
 # Properties to receive on Task update
@@ -114,7 +113,6 @@ class TaskUpdate(ActiveFieldUpdateSchemaMixin):
 
 # Properties shared by models stored in DB
 class TaskInDBBase(TaskBase, IDSchemaMixin):
-    owner_id: int
     owner: UserInDBBase
 
 

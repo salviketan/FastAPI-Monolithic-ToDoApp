@@ -3,6 +3,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app import crud, models, schemas
 from app.api import deps
@@ -23,6 +24,9 @@ async def get_tasks(
         db,
         skip=skip,
         limit=limit,
+        options=[
+            selectinload(models.Task.owner),
+        ],
     )
 
     return tasks
@@ -56,7 +60,14 @@ async def create_task(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Task already exists.",
         )
-    task = await crud.task.create(db, obj_in=task_in)
+    task = await crud.task.create(
+        db,
+        obj_in=task_in,
+        refresh_attributes=[
+            "owner",
+        ],
+    )
+
     return task
 
 
@@ -70,7 +81,13 @@ async def get_task(
     id: int,  # noqa: A002
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
-    task: models.Task | None = await crud.task.get(db=db, idx=id)
+    task: models.Task | None = await crud.task.get(
+        db=db,
+        idx=id,
+        options=[
+            selectinload(models.Task.owner),
+        ],
+    )
     if not task:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -90,13 +107,26 @@ async def update_task(
     task_in: schemas.TaskUpdate,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
-    task: models.Task | None = await crud.task.get(db=db, idx=id)
+    task: models.Task | None = await crud.task.get(
+        db=db,
+        idx=id,
+        options=[
+            selectinload(models.Task.owner),
+        ],
+    )
     if not task:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task doesn't exists.",
         )
-    task = await crud.task.update(db=db, db_obj=task, obj_in=task_in)
+    task = await crud.task.update(
+        db=db,
+        db_obj=task,
+        obj_in=task_in,
+        refresh_attributes=[
+            "owner",
+        ],
+    )
 
     return task
 
@@ -117,6 +147,12 @@ async def delete_task(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task doesn't exists.",
         )
-    task = await crud.task.remove(db=db, idx=id)
+    task = await crud.task.remove(
+        db=db,
+        idx=id,
+        options=[
+            selectinload(models.Task.owner),
+        ],
+    )
 
     return task
