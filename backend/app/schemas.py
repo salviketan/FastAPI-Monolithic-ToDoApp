@@ -102,7 +102,7 @@ class TaskBase(BaseModel):
 
 # Properties to receive on Task creation
 class TaskCreate(TaskBase):
-    owner_id: int
+    pass
 
 
 # Properties to receive on Task update
