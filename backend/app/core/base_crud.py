@@ -77,6 +77,7 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         db: AsyncSession,
         *,
         obj_in_data: dict[str, Any],
+        refresh_attrs: list[str] | None = None,
     ) -> ModelType:
 
         debug_logger.debug("Creating %s", self.model.__name__)
@@ -84,7 +85,8 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         db_obj: ModelType = self.model(**obj_in_data)
         db.add(db_obj)
         await db.commit()
-        await db.refresh(db_obj)
+        if refresh_attrs:
+            await db.refresh(db_obj, attribute_names=refresh_attrs)
 
         debug_logger.debug(
             "Successfully created %s [id=%s]",
@@ -94,9 +96,17 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
 
         return db_obj
 
-    async def create(self, db: AsyncSession, *, obj_in: CreateSchemaType) -> ModelType:
+    async def create(
+        self,
+        db: AsyncSession,
+        *,
+        obj_in: CreateSchemaType,
+        refresh_attributes: list[str] | None = None,
+    ) -> ModelType:
         obj_in_data: dict[str, Any] = jsonable_encoder(obj_in)
-        db_obj: ModelType = await self.create_from_dict(db, obj_in_data=obj_in_data)
+        db_obj: ModelType = await self.create_from_dict(
+            db, obj_in_data=obj_in_data, refresh_attrs=refresh_attributes
+        )
         return db_obj
 
     async def update(
@@ -123,10 +133,9 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         db.add(db_obj)
         await db.commit()
 
+        await db.refresh(db_obj)
         if refresh_attributes:
             await db.refresh(db_obj, attribute_names=refresh_attributes)
-        else:
-            await db.refresh(db_obj)
 
         debug_logger.debug(
             "Successfully updated %s [id=%s]",
@@ -136,10 +145,18 @@ class CRUDBase(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
 
         return db_obj
 
-    async def remove(self, db: AsyncSession, *, idx: int) -> ModelType:
+    async def remove(
+        self,
+        db: AsyncSession,
+        *,
+        idx: int,
+        options: list | None = None,
+    ) -> ModelType:
         debug_logger.debug("Attempting to delete %s [id=%s]", self.model.__name__, idx)
 
         query: Select[tuple[ModelType]] = select(self.model).where(self.model.id == idx)
+        if options:
+            query = query.options(*options)
         result: Result[tuple[ModelType]] = await db.execute(query)
         obj: ModelType | None = result.scalar_one_or_none()
         if obj:
