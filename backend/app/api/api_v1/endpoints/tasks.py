@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from app import crud, models, schemas
 from app.api import deps
+from app.core.auth import CurrentUser
 
 router = APIRouter()
 
@@ -40,30 +41,26 @@ async def get_tasks(
 async def create_task(
     *,
     task_in: schemas.TaskCreate,
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
     task_in_data: dict[str, Any] = jsonable_encoder(task_in)
 
-    user: models.User | None = await crud.user.get(db=db, idx=task_in_data["owner_id"])
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User doesn't exists.",
-        )
-
     task: list[models.Task] | None = await crud.task.get_by_kwargs(
         db=db,
-        kwargs={"name": task_in_data["name"]},
+        kwargs={"name": task_in_data["name"], "owner_id": current_user.id},
     )
     if task:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Task already exists.",
         )
-    task = await crud.task.create(
+
+    task_in_data["owner_id"] = current_user.id
+    task = await crud.task.create_from_dict(
         db,
-        obj_in=task_in,
-        refresh_attributes=[
+        obj_in_data=task_in_data,
+        refresh_attrs=[
             "owner",
         ],
     )
@@ -105,6 +102,7 @@ async def update_task(
     *,
     id: int,  # noqa: A002
     task_in: schemas.TaskUpdate,
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
     task: models.Task | None = await crud.task.get(
@@ -116,6 +114,13 @@ async def update_task(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task doesn't exists.",
         )
+
+    if task.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to update this task.",
+        )
+
     task = await crud.task.update(
         db=db,
         db_obj=task,
@@ -136,6 +141,7 @@ async def update_task(
 async def delete_task(
     *,
     id: int,  # noqa: A002
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
     task: models.Task | None = await crud.task.get(db=db, idx=id)
@@ -144,6 +150,13 @@ async def delete_task(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task doesn't exists.",
         )
+
+    if task.id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to delete this task.",
+        )
+
     task = await crud.task.remove(
         db=db,
         idx=id,
