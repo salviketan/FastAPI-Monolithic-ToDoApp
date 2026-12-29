@@ -110,9 +110,6 @@ async def update_task(
     task: models.Task | None = await crud.task.get(
         db=db,
         idx=id,
-        options=[
-            selectinload(models.Task.owner),
-        ],
     )
     if not task:
         raise HTTPException(
