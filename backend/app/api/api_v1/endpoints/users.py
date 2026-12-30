@@ -9,10 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import crud, models, schemas
 from app.api import deps
 from app.core.auth import (
+    CurrentUser,
     create_access_token,
     hash_password,
-    oauth2_scheme,
-    verify_access_token,
     verify_password,
 )
 from app.core.config import settings
@@ -102,38 +101,8 @@ async def login_for_access_token(
     response_model=schemas.UserPrivate,
     status_code=status.HTTP_200_OK,
 )
-async def get_user_details(
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[AsyncSession, Depends(deps.get_db)],
-) -> Any:
-    user_id: str | None = verify_access_token(token=token)
-
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    try:
-        user_id_int = int(user_id)
-    except (TypeError, ValueError) as err:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from err
-
-    user: Any = await crud.user.get(db=db, idx=user_id_int)
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    return user
+async def get_user_details(current_user: CurrentUser) -> Any:
+    return current_user
 
 
 @router.get(
@@ -164,8 +133,15 @@ async def update_user(
     *,
     id: int,  # noqa: A002
     user_in: schemas.UserUpdate,
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
+    if id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to delete this task.",
+        )
+
     user: models.User | None = await crud.user.get(db=db, idx=id)
     if not user:
         raise HTTPException(
@@ -185,9 +161,17 @@ async def update_user(
 async def delete_user(
     *,
     id: int,  # noqa: A002
+    current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(deps.get_db)],
 ) -> Any:
+    if id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to delete this task.",
+        )
+
     user: models.User | None = await crud.user.get(db=db, idx=id)
+
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

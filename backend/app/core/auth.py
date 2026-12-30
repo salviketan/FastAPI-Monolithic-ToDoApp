@@ -70,7 +70,7 @@ async def get_current_user(
     if user_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="",
+            detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -79,7 +79,7 @@ async def get_current_user(
     except (TypeError, ValueError) as err:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="",
+            detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from err
 
